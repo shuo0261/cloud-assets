@@ -1,0 +1,16 @@
+{
+  "name": "云资产监控面板",
+  "short_name": "云资产监控",
+  "description": "实时查看云服务器与域名的到期状态、多币种汇率换算与续费预算预测",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "./assets/favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}
