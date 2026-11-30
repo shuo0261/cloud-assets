@@ -1111,7 +1111,7 @@ a.icon-btn {
     position: absolute;
     right: 0;
     top: calc(100% + 6px);
-    min-width: 224px;
+    min-width: 256px;
     padding: 6px;
     border-radius: var(--radius-md);
     background: var(--bg-surface);
@@ -1152,6 +1152,7 @@ a.icon-btn {
     font-weight: 500;
     font-family: inherit;
     text-align: left;
+    white-space: nowrap;
     cursor: pointer;
     transition: background-color var(--transition), color var(--transition);
 }
@@ -2004,7 +2005,8 @@ tbody tr.row-expired:hover {
     color: var(--danger);
 }
 
-.form-group input {
+.form-group input,
+.form-group select {
     height: 38px;
     padding: 0 12px;
     border-radius: var(--radius-sm);
@@ -2017,7 +2019,8 @@ tbody tr.row-expired:hover {
     transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
 }
 
-.form-group input:focus {
+.form-group input:focus,
+.form-group select:focus {
     background: var(--bg-surface);
     border-color: var(--primary);
     box-shadow: 0 0 0 3px var(--primary-ring);
@@ -2031,6 +2034,212 @@ tbody tr.row-expired:hover {
     align-items: center;
     justify-content: flex-end;
     gap: 10px;
+}
+
+/* ==========================================================================
+   Custom Date Picker (Modern Theme-Matched Popover)
+   ========================================================================== */
+.date-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.date-input-wrap .date-input {
+    width: 100%;
+    padding-right: 38px;
+    cursor: pointer;
+}
+
+.date-trigger-btn {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color var(--transition), color var(--transition);
+}
+
+.date-trigger-btn:hover {
+    background: var(--bg-surface-hover);
+    color: var(--primary);
+}
+
+.datepicker-popover {
+    position: fixed;
+    z-index: 900;
+    width: 288px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    padding: 14px;
+    user-select: none;
+    animation: dropIn 0.16s ease;
+}
+
+.dp-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.dp-nav-btn {
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-surface-subtle);
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all var(--transition);
+    flex-shrink: 0;
+}
+
+.dp-nav-btn:hover {
+    background: var(--bg-surface-hover);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+}
+
+.dp-nav-btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+.dp-selects {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    justify-content: center;
+}
+
+.dp-select {
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 7px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface-subtle);
+    color: var(--text-primary);
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    outline: none;
+    transition: border-color var(--transition);
+}
+
+.dp-select:focus {
+    border-color: var(--primary);
+}
+
+.dp-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+    margin-bottom: 6px;
+}
+
+.dp-weekday {
+    text-align: center;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding: 4px 0;
+}
+
+.dp-days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 3px;
+}
+
+.dp-day {
+    height: 32px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 0.82rem;
+    font-weight: 500;
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.14s ease;
+}
+
+.dp-day:hover {
+    background: var(--bg-surface-hover);
+}
+
+.dp-day.is-outside {
+    color: var(--text-muted);
+    opacity: 0.45;
+}
+
+.dp-day.is-today {
+    color: var(--primary);
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1.5px var(--primary-ring);
+}
+
+.dp-day.is-selected {
+    background: var(--primary);
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(79, 70, 229, 0.35);
+}
+
+.dp-day.is-selected:hover {
+    background: var(--primary-hover);
+}
+
+.dp-footer {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.dp-preset-btn {
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface-subtle);
+    color: var(--text-secondary);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all var(--transition);
+}
+
+.dp-preset-btn:hover {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+    color: var(--primary);
 }
 
 /* ==========================================================================

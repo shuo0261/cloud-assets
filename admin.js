@@ -86,7 +86,10 @@
     // 暴露给控制台，方便站长快速生成新密码哈希
     window.genAdminHash = sha256Hex;
 
-    const DEFAULT_PROVIDERS = ['阿里云', '腾讯云', '华为云', 'Cloudflare', 'Godaddy', 'RackNerd', 'AWS', 'Vultr', 'Namecheap'];
+    const DEFAULT_PROVIDER_GROUPS = [
+        { label: '云厂商与域名', items: ['阿里云', '腾讯云', '华为云', 'Cloudflare', 'Godaddy', 'Namecheap', 'RackNerd', 'AWS', 'Vultr'] },
+        { label: 'AI 与软件订阅', items: ['OpenAI', 'Anthropic', 'Cursor', 'Google', 'GitHub', 'JetBrains', 'Microsoft', 'Apple'] },
+    ];
 
     let nextInternalId = 1;
     let assetStore = [];
@@ -226,7 +229,7 @@
 
     function populateProviderFilter() {
         const catSelect = document.getElementById('categoryFilter');
-        const catDatalist = document.getElementById('categorySuggestions');
+        const modalCatSelect = document.getElementById('assetCategorySelect');
         const categories = [...new Set(assetStore.map(a => S.getAssetCategory(a)))];
 
         if (catSelect) {
@@ -241,13 +244,15 @@
             }
         }
 
-        if (catDatalist) {
-            const catSuggestions = [...new Set([...S.DEFAULT_CATEGORIES, ...categories])];
-            catDatalist.innerHTML = catSuggestions.map(c => `<option value="${S.escapeHtml(c)}"></option>`).join('');
+        if (modalCatSelect) {
+            const allCats = [...new Set([...S.DEFAULT_CATEGORIES, ...categories])];
+            modalCatSelect.innerHTML =
+                allCats.map(c => `<option value="${S.escapeHtml(c)}">${S.escapeHtml(c)}</option>`).join('') +
+                '<option value="__custom__">+ 自定义分类...</option>';
         }
 
         const select = document.getElementById('providerFilter');
-        const datalist = document.getElementById('providerSuggestions');
+        const modalProviderSelect = document.getElementById('assetProviderSelect');
         const providers = [...new Set(assetStore.map(a => a.provider).filter(Boolean))].sort();
 
         if (select) {
@@ -262,9 +267,32 @@
             }
         }
 
-        if (datalist) {
-            const suggestions = [...new Set([...providers, ...DEFAULT_PROVIDERS])];
-            datalist.innerHTML = suggestions.map(p => `<option value="${S.escapeHtml(p)}"></option>`).join('');
+        if (modalProviderSelect) {
+            const usedSet = new Set();
+            let html = '<option value="__custom__">+ 自定义服务商...</option>';
+
+            if (providers.length > 0) {
+                html += `<optgroup label="已有服务商">` +
+                    providers.map(p => {
+                        usedSet.add(p);
+                        return `<option value="${S.escapeHtml(p)}">${S.escapeHtml(p)}</option>`;
+                    }).join('') +
+                    `</optgroup>`;
+            }
+
+            DEFAULT_PROVIDER_GROUPS.forEach(group => {
+                const rest = group.items.filter(p => !usedSet.has(p));
+                if (rest.length > 0) {
+                    html += `<optgroup label="${S.escapeHtml(group.label)}">` +
+                        rest.map(p => {
+                            usedSet.add(p);
+                            return `<option value="${S.escapeHtml(p)}">${S.escapeHtml(p)}</option>`;
+                        }).join('') +
+                        `</optgroup>`;
+                }
+            });
+
+            modalProviderSelect.innerHTML = html;
         }
     }
 
@@ -390,8 +418,10 @@
         const title = document.getElementById('modalTitle');
         const idInput = document.getElementById('assetIdInput');
         const nameInput = document.getElementById('assetNameInput');
-        const categoryInput = document.getElementById('assetCategoryInput');
-        const providerInput = document.getElementById('assetProviderInput');
+        const categorySelect = document.getElementById('assetCategorySelect');
+        const customCatInput = document.getElementById('assetCategoryCustomInput');
+        const providerSelect = document.getElementById('assetProviderSelect');
+        const customProviderInput = document.getElementById('assetProviderCustomInput');
         const priceInput = document.getElementById('assetPriceInput');
         const linkInput = document.getElementById('assetLinkInput');
         const expInput = document.getElementById('assetExpInput');
@@ -400,12 +430,48 @@
 
         if (!modal) return;
 
+        if (customCatInput) {
+            customCatInput.hidden = true;
+            customCatInput.required = false;
+            customCatInput.value = '';
+        }
+        if (customProviderInput) {
+            customProviderInput.hidden = true;
+            customProviderInput.required = false;
+            customProviderInput.value = '';
+        }
+
         if (asset) {
             title.textContent = '编辑云资产';
             idInput.value = asset._id;
             nameInput.value = asset.name;
-            if (categoryInput) categoryInput.value = S.getAssetCategory(asset);
-            providerInput.value = asset.provider;
+            const cat = S.getAssetCategory(asset);
+            if (categorySelect) {
+                const hasOpt = [...categorySelect.options].some(o => o.value === cat);
+                if (hasOpt) {
+                    categorySelect.value = cat;
+                } else {
+                    categorySelect.value = '__custom__';
+                    if (customCatInput) {
+                        customCatInput.hidden = false;
+                        customCatInput.required = true;
+                        customCatInput.value = cat;
+                    }
+                }
+            }
+            if (providerSelect) {
+                const hasProv = [...providerSelect.options].some(o => o.value === asset.provider);
+                if (hasProv) {
+                    providerSelect.value = asset.provider;
+                } else {
+                    providerSelect.value = '__custom__';
+                    if (customProviderInput) {
+                        customProviderInput.hidden = false;
+                        customProviderInput.required = true;
+                        customProviderInput.value = asset.provider;
+                    }
+                }
+            }
             priceInput.value = asset.renewalPrice;
             linkInput.value = asset.link === '#' ? '' : asset.link;
             expInput.value = asset.expirationDate;
@@ -415,8 +481,15 @@
             title.textContent = '添加云资产';
             idInput.value = '';
             nameInput.value = '';
-            if (categoryInput) categoryInput.value = '服务器';
-            providerInput.value = '';
+            if (categorySelect) categorySelect.value = '服务器';
+            if (providerSelect) {
+                providerSelect.value = '__custom__';
+                if (customProviderInput) {
+                    customProviderInput.hidden = false;
+                    customProviderInput.required = true;
+                    customProviderInput.value = '';
+                }
+            }
             priceInput.value = '';
             linkInput.value = '';
             const nextYear = new Date();
@@ -432,16 +505,153 @@
     }
 
     function closeAssetModal() {
+        closeDatePicker();
         const modal = document.getElementById('assetModal');
         if (modal) modal.hidden = true;
+    }
+
+    // =========================================================================
+    // 自定义美化日期选择器
+    // =========================================================================
+    const dpState = {
+        targetInput: null,
+        viewYear: new Date().getFullYear(),
+        viewMonth: new Date().getMonth(),
+        selectedYMD: '',
+    };
+
+    function parseYMD(str) {
+        const m = String(str || '').trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+        if (!m) return null;
+        const y = Number(m[1]), mo = Number(m[2]) - 1, d = Number(m[3]);
+        const dt = new Date(y, mo, d);
+        if (dt.getFullYear() === y && dt.getMonth() === mo && dt.getDate() === d) return dt;
+        return null;
+    }
+
+    function closeDatePicker() {
+        const pop = document.getElementById('customDatePicker');
+        if (pop) pop.hidden = true;
+        dpState.targetInput = null;
+    }
+
+    function positionDatePicker(anchorEl) {
+        const pop = document.getElementById('customDatePicker');
+        if (!pop || !anchorEl) return;
+        const rect = anchorEl.getBoundingClientRect();
+        const popW = 288;
+        const popH = pop.offsetHeight || 336;
+        const margin = 8;
+
+        let left = rect.left;
+        if (left + popW > window.innerWidth - margin) {
+            left = Math.max(margin, window.innerWidth - popW - margin);
+        }
+
+        let top = rect.bottom + 6;
+        if (top + popH > window.innerHeight - margin && rect.top - popH - 6 >= margin) {
+            top = rect.top - popH - 6;
+        }
+
+        pop.style.left = `${Math.round(left)}px`;
+        pop.style.top = `${Math.round(top)}px`;
+    }
+
+    function selectDateValue(ymd) {
+        if (!dpState.targetInput) return;
+        dpState.targetInput.value = ymd;
+        dpState.targetInput.dispatchEvent(new Event('change', { bubbles: true }));
+        closeDatePicker();
+    }
+
+    function renderDatePicker() {
+        const pop = document.getElementById('customDatePicker');
+        if (!pop) return;
+
+        const year = dpState.viewYear;
+        const month = dpState.viewMonth;
+        const todayYMD = S.formatDateYMD(new Date());
+
+        const minYear = Math.min(year - 5, new Date().getFullYear() - 5);
+        const maxYear = Math.max(year + 12, new Date().getFullYear() + 15);
+        let yearOptions = '';
+        for (let y = minYear; y <= maxYear; y++) {
+            yearOptions += `<option value="${y}" ${y === year ? 'selected' : ''}>${y}年</option>`;
+        }
+
+        let monthOptions = '';
+        for (let m = 0; m < 12; m++) {
+            monthOptions += `<option value="${m}" ${m === month ? 'selected' : ''}>${m + 1}月</option>`;
+        }
+
+        // 周一为每周第一天
+        const firstDayOfMonth = new Date(year, month, 1);
+        const startWeekday = (firstDayOfMonth.getDay() + 6) % 7; // 0=Mon ... 6=Sun
+        const startDate = new Date(year, month, 1 - startWeekday);
+
+        let daysHtml = '';
+        for (let i = 0; i < 42; i++) {
+            const cellDate = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
+            const ymd = S.formatDateYMD(cellDate);
+            const classes = ['dp-day'];
+            if (cellDate.getMonth() !== month) classes.push('is-outside');
+            if (ymd === todayYMD) classes.push('is-today');
+            if (ymd === dpState.selectedYMD) classes.push('is-selected');
+            daysHtml += `<button type="button" class="${classes.join(' ')}" data-dp-date="${ymd}">${cellDate.getDate()}</button>`;
+        }
+
+        pop.innerHTML = `
+            <div class="dp-header">
+                <button type="button" class="dp-nav-btn" data-dp-nav="-1" title="上个月" aria-label="上个月">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="dp-selects">
+                    <select class="dp-select" id="dpYearSelect" aria-label="选择年份">${yearOptions}</select>
+                    <select class="dp-select" id="dpMonthSelect" aria-label="选择月份">${monthOptions}</select>
+                </div>
+                <button type="button" class="dp-nav-btn" data-dp-nav="1" title="下个月" aria-label="下个月">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+            </div>
+            <div class="dp-weekdays">
+                <span class="dp-weekday">一</span><span class="dp-weekday">二</span><span class="dp-weekday">三</span>
+                <span class="dp-weekday">四</span><span class="dp-weekday">五</span><span class="dp-weekday">六</span><span class="dp-weekday">日</span>
+            </div>
+            <div class="dp-days">${daysHtml}</div>
+            <div class="dp-footer">
+                <button type="button" class="dp-preset-btn" data-dp-preset="today">今天</button>
+                <button type="button" class="dp-preset-btn" data-dp-preset="1m">+1月</button>
+                <button type="button" class="dp-preset-btn" data-dp-preset="1y">+1年</button>
+                <button type="button" class="dp-preset-btn" data-dp-preset="3y">+3年</button>
+            </div>
+        `;
+    }
+
+    function openDatePicker(inputEl) {
+        const pop = document.getElementById('customDatePicker');
+        if (!pop || !inputEl) return;
+
+        dpState.targetInput = inputEl;
+        const parsed = parseYMD(inputEl.value) || new Date();
+        dpState.viewYear = parsed.getFullYear();
+        dpState.viewMonth = parsed.getMonth();
+        dpState.selectedYMD = parseYMD(inputEl.value) ? S.formatDateYMD(parsed) : '';
+
+        renderDatePicker();
+        pop.hidden = false;
+        positionDatePicker(inputEl);
     }
 
     function handleAssetFormSubmit(e) {
         e.preventDefault();
         const id = document.getElementById('assetIdInput').value;
         const name = document.getElementById('assetNameInput').value.trim();
-        const category = (document.getElementById('assetCategoryInput')?.value || '').trim() || '其他';
-        const provider = document.getElementById('assetProviderInput').value.trim();
+        const categorySelectVal = document.getElementById('assetCategorySelect')?.value || '其他';
+        const customCatVal = (document.getElementById('assetCategoryCustomInput')?.value || '').trim();
+        const category = categorySelectVal === '__custom__' ? (customCatVal || '其他') : categorySelectVal;
+        const providerSelectVal = document.getElementById('assetProviderSelect')?.value || '';
+        const customProviderVal = (document.getElementById('assetProviderCustomInput')?.value || '').trim();
+        const provider = providerSelectVal === '__custom__' ? customProviderVal : providerSelectVal;
         const renewalPrice = document.getElementById('assetPriceInput').value.trim() || '免费';
         const link = document.getElementById('assetLinkInput').value.trim() || '#';
         const expirationDate = document.getElementById('assetExpInput').value;
@@ -527,6 +737,16 @@
             .join('\n');
         S.downloadFile('\uFEFF' + csv, `云资产_${S.formatDateYMD(new Date())}.csv`, 'text/csv;charset=utf-8;');
         S.showToast(`已导出 ${assetStore.length} 条 CSV 记录`, 'success');
+    }
+
+    function exportToICS() {
+        const { content, count } = S.generateICSContent(assetStore);
+        if (count === 0) {
+            S.showToast('当前没有需要按期续费的资产可导出', 'warning');
+            return;
+        }
+        S.downloadFile(content, `云资产到期提醒_${S.formatDateYMD(new Date())}.ics`, 'text/calendar;charset=utf-8;');
+        S.showToast(`已导出 ${count} 条日历提醒（含提前 7 天 / 1 天提醒）`, 'success');
     }
 
     function exportToJSON() {
@@ -691,9 +911,83 @@
                 if (e.target.id === 'assetModal') closeAssetModal();
             });
             document.getElementById('assetForm')?.addEventListener('submit', handleAssetFormSubmit);
+            document.getElementById('assetCategorySelect')?.addEventListener('change', e => {
+                const customInput = document.getElementById('assetCategoryCustomInput');
+                if (!customInput) return;
+                const isCustom = e.target.value === '__custom__';
+                customInput.hidden = !isCustom;
+                customInput.required = isCustom;
+                if (isCustom) customInput.focus();
+            });
+            document.getElementById('assetProviderSelect')?.addEventListener('change', e => {
+                const customInput = document.getElementById('assetProviderCustomInput');
+                if (!customInput) return;
+                const isCustom = e.target.value === '__custom__';
+                customInput.hidden = !isCustom;
+                customInput.required = isCustom;
+                if (isCustom) customInput.focus();
+            });
             document.getElementById('assetExpInput')?.addEventListener('change', e => {
                 const nextInput = document.getElementById('assetNextInput');
                 if (nextInput && !nextInput.value) nextInput.value = e.target.value;
+            });
+
+            // 绑定自定义日期选择器交互
+            ['assetExpInput', 'assetNextInput'].forEach(id => {
+                const inp = document.getElementById(id);
+                inp?.addEventListener('click', e => {
+                    e.stopPropagation();
+                    openDatePicker(inp);
+                });
+            });
+            document.querySelectorAll('.date-trigger-btn').forEach(btn => {
+                btn.addEventListener('click', e => {
+                    e.stopPropagation();
+                    const target = document.getElementById(btn.dataset.dateTarget);
+                    if (target) openDatePicker(target);
+                });
+            });
+
+            const datePickerPop = document.getElementById('customDatePicker');
+            datePickerPop?.addEventListener('click', e => {
+                e.stopPropagation();
+                const dayBtn = e.target.closest('[data-dp-date]');
+                if (dayBtn) {
+                    selectDateValue(dayBtn.dataset.dpDate);
+                    return;
+                }
+                const navBtn = e.target.closest('[data-dp-nav]');
+                if (navBtn) {
+                    const delta = Number(navBtn.dataset.dpNav);
+                    const next = new Date(dpState.viewYear, dpState.viewMonth + delta, 1);
+                    dpState.viewYear = next.getFullYear();
+                    dpState.viewMonth = next.getMonth();
+                    renderDatePicker();
+                    return;
+                }
+                const presetBtn = e.target.closest('[data-dp-preset]');
+                if (presetBtn) {
+                    const base = new Date();
+                    const preset = presetBtn.dataset.dpPreset;
+                    if (preset === '1m') base.setMonth(base.getMonth() + 1);
+                    else if (preset === '1y') base.setFullYear(base.getFullYear() + 1);
+                    else if (preset === '3y') base.setFullYear(base.getFullYear() + 3);
+                    selectDateValue(S.formatDateYMD(base));
+                }
+            });
+            datePickerPop?.addEventListener('change', e => {
+                if (e.target.id === 'dpYearSelect') {
+                    dpState.viewYear = Number(e.target.value);
+                    renderDatePicker();
+                } else if (e.target.id === 'dpMonthSelect') {
+                    dpState.viewMonth = Number(e.target.value);
+                    renderDatePicker();
+                }
+            });
+            document.addEventListener('click', e => {
+                if (datePickerPop && !datePickerPop.hidden && !datePickerPop.contains(e.target) && !e.target.closest('.date-input-wrap')) {
+                    closeDatePicker();
+                }
             });
 
             const dataMenuBtn = document.getElementById('dataMenuBtn');
@@ -712,6 +1006,7 @@
 
             document.getElementById('exportJsBtn')?.addEventListener('click', () => { closeDataDropdown(); exportToDataJs(); });
             document.getElementById('exportCsvBtn')?.addEventListener('click', () => { closeDataDropdown(); exportToCSV(); });
+            document.getElementById('exportIcsBtn')?.addEventListener('click', () => { closeDataDropdown(); exportToICS(); });
             document.getElementById('exportJsonBtn')?.addEventListener('click', () => { closeDataDropdown(); exportToJSON(); });
             document.getElementById('saveLocalBtn')?.addEventListener('click', () => {
                 closeDataDropdown();
@@ -790,8 +1085,13 @@
                     e.preventDefault();
                     searchInput?.focus();
                 } else if (e.key === 'Escape') {
-                    closeAssetModal();
-                    closeDataDropdown();
+                    const dp = document.getElementById('customDatePicker');
+                    if (dp && !dp.hidden) {
+                        closeDatePicker();
+                    } else {
+                        closeAssetModal();
+                        closeDataDropdown();
+                    }
                 }
             });
         }

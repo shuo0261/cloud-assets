@@ -539,6 +539,77 @@ window.CloudAssetsShared = (() => {
         });
     }
 
+    function escapeIcsText(str) {
+        return String(str || '')
+            .replace(/\\/g, '\\\\')
+            .replace(/\n/g, '\\n')
+            .replace(/,/g, '\\,')
+            .replace(/;/g, '\\;');
+    }
+
+    function generateICSContent(list, privacy = { hidePrice: false, hideNotes: false, hideLinks: false }) {
+        const nowStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+        const lines = [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//Cloud Assets Monitor//CN',
+            'CALSCALE:GREGORIAN',
+            'METHOD:PUBLISH',
+            'X-WR-CALNAME:云资产到期提醒',
+        ];
+
+        let eventCount = 0;
+        list.forEach((asset, idx) => {
+            const cycle = parseBillingCycle(asset.renewalPrice);
+            if (cycle.isFreeOrLifetime) return;
+
+            const parts = String(asset.expirationDate || '').split('-').map(Number);
+            if (parts.length !== 3 || parts.some(Number.isNaN)) return;
+
+            const startDate = new Date(parts[0], parts[1] - 1, parts[2]);
+            if (Number.isNaN(startDate.getTime())) return;
+            const endDate = new Date(parts[0], parts[1] - 1, parts[2] + 1);
+
+            const dtStart = formatDateYMD(startDate).replace(/-/g, '');
+            const dtEnd = formatDateYMD(endDate).replace(/-/g, '');
+            const cat = getAssetCategory(asset);
+            const summary = `[云资产到期] ${asset.name} (${asset.provider || cat})`;
+            const descParts = [
+                `分类: ${cat}`,
+                `服务商: ${asset.provider || '未知'}`,
+                `续费价格: ${privacy.hidePrice ? '***' : (asset.renewalPrice || '未填写')}`,
+            ];
+            if (!privacy.hideNotes && asset.notes) descParts.push(`备注: ${asset.notes}`);
+            if (!privacy.hideLinks && asset.link && asset.link !== '#') descParts.push(`续费链接: ${asset.link}`);
+
+            const uid = `cloud-asset-${idx}-${dtStart}@cloud-assets-monitor`;
+            lines.push(
+                'BEGIN:VEVENT',
+                `UID:${uid}`,
+                `DTSTAMP:${nowStamp}`,
+                `DTSTART;VALUE=DATE:${dtStart}`,
+                `DTEND;VALUE=DATE:${dtEnd}`,
+                `SUMMARY:${escapeIcsText(summary)}`,
+                `DESCRIPTION:${escapeIcsText(descParts.join('\n'))}`,
+                'BEGIN:VALARM',
+                'TRIGGER:-P7D',
+                'ACTION:DISPLAY',
+                `DESCRIPTION:${escapeIcsText(`${asset.name} 将在 7 天后到期，请及时续费`)}`,
+                'END:VALARM',
+                'BEGIN:VALARM',
+                'TRIGGER:-P1D',
+                'ACTION:DISPLAY',
+                `DESCRIPTION:${escapeIcsText(`${asset.name} 明天到期，请立即续费`)}`,
+                'END:VALARM',
+                'END:VEVENT'
+            );
+            eventCount++;
+        });
+
+        lines.push('END:VCALENDAR');
+        return { content: lines.join('\r\n') + '\r\n', count: eventCount };
+    }
+
     function downloadFile(content, filename, mimeType) {
         const blob = new Blob([content], { type: mimeType });
         const url = URL.createObjectURL(blob);
@@ -600,6 +671,7 @@ window.CloudAssetsShared = (() => {
         getAssetIconSvg,
         loadAssetsFromSource,
         serializeCleanAssets,
+        generateICSContent,
         downloadFile,
         showToast,
         toggleTheme,

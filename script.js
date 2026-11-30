@@ -8,6 +8,12 @@
     let chartInstance = null;
     let forecastChartInstance = null;
 
+    function getInitialViewMode() {
+        const saved = localStorage.getItem(S.STORAGE_VIEW_KEY);
+        if (saved === 'cards' || saved === 'table') return saved;
+        return window.innerWidth <= 768 ? 'cards' : 'table';
+    }
+
     const state = {
         search: '',
         statusFilter: 'all',
@@ -16,7 +22,7 @@
         cycleFilter: 'all',
         sortKey: null,
         sortDir: 0,
-        viewMode: localStorage.getItem(S.STORAGE_VIEW_KEY) === 'cards' ? 'cards' : 'table',
+        viewMode: getInitialViewMode(),
     };
 
     // =========================================================================
@@ -720,6 +726,16 @@
         S.showToast(`已导出 ${assetStore.length} 条 CSV 记录`, 'success');
     }
 
+    function exportToICS() {
+        const { content, count } = S.generateICSContent(assetStore, PRIVACY);
+        if (count === 0) {
+            S.showToast('当前没有需要按期续费的资产可导出', 'warning');
+            return;
+        }
+        S.downloadFile(content, `云资产到期提醒_${S.formatDateYMD(new Date())}.ics`, 'text/calendar;charset=utf-8;');
+        S.showToast(`已导出 ${count} 条日历提醒（含提前 7 天 / 1 天提醒）`, 'success');
+    }
+
     // =========================================================================
     // 事件绑定与初始化
     // =========================================================================
@@ -856,6 +872,17 @@
         });
 
         document.getElementById('exportCsvBtn')?.addEventListener('click', exportToCSV);
+        document.getElementById('exportIcsBtn')?.addEventListener('click', exportToICS);
+
+        // 仅当用户未手动锁定视图偏好时，在跨越移动端断点时自动切换最佳视图
+        window.addEventListener('resize', () => {
+            if (localStorage.getItem(S.STORAGE_VIEW_KEY)) return;
+            const autoMode = window.innerWidth <= 768 ? 'cards' : 'table';
+            if (state.viewMode !== autoMode) {
+                state.viewMode = autoMode;
+                renderAll();
+            }
+        });
 
         const manualRefreshBtn = document.getElementById('manualRefreshBtn');
         manualRefreshBtn?.addEventListener('click', async () => {
